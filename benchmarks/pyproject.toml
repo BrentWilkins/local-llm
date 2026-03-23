@@ -1,0 +1,14 @@
+[project]
+name = "benchmarks"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "immutabledict>=4.3.1",
+    "langdetect>=1.0.9",
+    "litellm[proxy]>=1.82.4",
+    "lm-eval[api,math]>=0.4.11",
+    "matplotlib>=3.10.0",
+    "rich>=13.9.4",
+]
