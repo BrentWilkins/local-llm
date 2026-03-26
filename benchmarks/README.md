@@ -1,24 +1,38 @@
 # Local LLM Benchmarks
 
-Compare local MLX models against Claude via standardized benchmarks using [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness).
+Compare local LLM models against Claude via standardized benchmarks using [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness). Supports macOS (MLX) and Linux (llama.cpp/CUDA).
+
+## Hardware auto-detection
+
+Scripts auto-detect hardware and prefix result directories with a tag like `mac-m2ultra--` or `linux-rtx-4090--`. Override with `HW_TAG=custom-name`. Results from different machines can be combined for cross-platform comparison.
 
 ## Models
 
+### macOS (MLX)
+
 | Model | Quant | Size | Port | Backend |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Qwen3-Coder 30B | 8-bit | ~32 GB | 8001 | mlx-lm |
 | Devstral-Small-2 24B | 4-bit | ~14 GB | 8002 | mlx-lm |
 | Llama 3.3 70B | 4-bit | ~40 GB | 8003 | mlx-lm |
+| Qwen3-Coder 30B | 4-bit | ~19 GB | 8003 | mlx-lm |
 | Claude Opus 4.6 | Cloud | — | 4000 | AWS Bedrock (via litellm proxy) |
 
 All three local models fit simultaneously in 128 GB unified RAM (~86 GB total).
 
-Optionally swap Llama for Qwen3-Coder 30B 4-bit (~19 GB, `./run_benchmarks.sh qwen4`) for speed comparisons.
+### Linux (llama.cpp / CUDA)
+
+| Model | Quant | Size | Port | Backend |
+| --- | --- | --- | --- | --- |
+| Qwen3-Coder 30B | Q4_K_M | ~18 GB | 8090 | llama-server |
+| Qwen3-Coder 30B | Q5_K_M | ~21 GB | 8090 | llama-server |
+
+Both fit in 24 GB VRAM (RTX 4090). Start `llama-server` manually before running benchmarks.
 
 ## Benchmarks
 
 | Benchmark | What it tests |
-|---|---|
+| --- | --- |
 | GSM8K | Math reasoning (5-shot) |
 | HumanEval Instruct | Code generation |
 | IFEval | Instruction following |
@@ -37,12 +51,47 @@ The `tasks/` directory contains local overrides for `humaneval_instruct` and `dr
 
 ## Prerequisites
 
+### macOS
+
 - MLX models served via [mlx-lm](https://github.com/ml-explore/mlx-examples/tree/main/llms/mlx_lm) (see `~/local_ai/moa/serve.sh`)
 - For Claude benchmarks: AWS credentials configured for Bedrock
 
+### Linux
+
+- NVIDIA drivers + CUDA toolkit (`nvcc`)
+- [llama.cpp](https://github.com/ggml-org/llama.cpp) built with CUDA — provides `llama-server` and `llama-bench`
+- GGUF model file (e.g., `Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf`)
+
+**Install llama.cpp with CUDA:**
+
+```bash
+git clone https://github.com/ggml-org/llama.cpp.git
+cd llama.cpp
+
+# CUDA 12.8 headers are incompatible with GCC 13+.
+# Use CUDA 12.6 if both are installed (common on Ubuntu 24.04).
+cmake -B build -DGGML_CUDA=ON \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.6/bin/nvcc
+cmake --build build --config Release -j$(nproc)
+
+# Add to PATH (or symlink into ~/bin, /usr/local/bin, etc.)
+export PATH="$PWD/build/bin:$PATH"
+```
+
+Verify: `llama-server --version` and `llama-bench --version`.
+
+**Download a GGUF model:**
+
+```bash
+mkdir -p ~/models
+# Example: Qwen3-Coder 30B Q4_K_M (~19 GB, fits RTX 4090 24 GB VRAM)
+wget -c -O ~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf \
+    "https://huggingface.co/unsloth/Qwen3-Coder-30B-A3B-Instruct-GGUF/resolve/main/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf"
+```
+
 ## Usage
 
-### Local models
+### macOS — MLX models
 
 Start the MLX servers first:
 
@@ -61,6 +110,21 @@ Then run benchmarks:
 
 # Run all local models sequentially
 ./run_benchmarks.sh all
+```
+
+### Linux — llama-server models
+
+Start `llama-server` with your GGUF model:
+
+```bash
+llama-server -m ~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf --port 8090 -ngl 99
+```
+
+Then run benchmarks:
+
+```bash
+./run_benchmarks.sh qwen4-gguf  # Q4_K_M
+./run_benchmarks.sh qwen5-gguf  # Q5_K_M
 ```
 
 ### Claude (via Bedrock)
@@ -94,15 +158,20 @@ This tiny FastAPI proxy sits in front of litellm and strips whitespace-only stop
 Measure generation speed independently from accuracy:
 
 ```bash
-# Run all models
+# macOS — uses mlx_lm.benchmark (raw throughput, no server overhead)
+./run_speed_bench.sh llama
 ./run_speed_bench.sh all
 
-# Or individual models
-./run_speed_bench.sh llama
+# Linux — uses llama-bench (raw throughput, no server overhead)
+# Stop llama-server first (llama-bench needs exclusive GPU access)
+GGUF_MODEL_PATH=~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf ./run_speed_bench.sh qwen4-gguf
+GGUF_MODEL_PATH=~/models/Qwen3-Coder-30B-A3B-Instruct-Q5_K_M.gguf ./run_speed_bench.sh qwen5-gguf
+
+# Claude — client-side timing against litellm proxy
 ./run_speed_bench.sh claude
 ```
 
-Local models use `mlx_lm.benchmark` for clean tok/s numbers. Claude uses client-side timing against the litellm proxy. Results are saved as `speed.json` in each model's results directory.
+Local models use native benchmark tools (`mlx_lm.benchmark` on Mac, `llama-bench` on Linux) for raw inference throughput without server overhead. Results are saved as `speed.json` in each model's results directory.
 
 ### Compare results
 
@@ -114,9 +183,23 @@ uv run python compare_results.py
 uv run python compare_results.py --plot
 ```
 
+### Cross-platform comparison
+
+Copy result directories between machines to compare side-by-side:
+
+```bash
+# On Linux, after benchmarks complete:
+scp -r results/linux-rtx-4090--* mac-host:~/code/local-llm/benchmarks/results/
+
+# On Mac, with both sets of results present:
+uv run python compare_results.py --plot
+```
+
+When results from multiple hardware platforms are present, the comparison table adds a "Hardware" row and plots use different marker shapes per platform (circles for Mac, squares for Linux).
+
 ## Results
 
-Results are saved per-model under `results/` with timestamps. The comparison script auto-discovers all model directories and prints a summary table with accuracy scores, generation speed (tok/s), and memory usage.
+Results are saved per-model under `results/<hw_tag>--<model>/` with timestamps. The comparison script auto-discovers all model directories and prints a summary table with accuracy scores, generation speed (tok/s), and memory usage.
 
 With `--plot`, it generates:
 

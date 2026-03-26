@@ -7,7 +7,7 @@ Uses [mlx-lm](https://github.com/ml-explore/mlx-lm) on Apple Silicon with OpenAI
 ## Models
 
 | Model | Params | Size | Port |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | Qwen3-Coder 30B (8-bit) | 30B MoE | ~32 GB | 8001 |
 | Devstral-Small-2 (4-bit) | 24B | ~14 GB | 8002 |
 | Llama 3.3 70B (4-bit) | 70B | ~40 GB | 8003 |
