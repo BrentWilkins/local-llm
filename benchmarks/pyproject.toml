@@ -3,12 +3,16 @@ name = "benchmarks"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.13"
+requires-python = ">=3.14"
 dependencies = [
     "immutabledict>=4.3.1",
     "langdetect>=1.0.9",
-    "litellm[proxy]==1.82.6",  # pinned — 1.82.7/1.82.8 were compromised (CVE-2026-33634)
+    "litellm[proxy]",
     "lm-eval[api,math]>=0.4.11",
     "matplotlib>=3.10.0",
     "rich>=13.9.4",
 ]
+
+[tool.uv]
+exclude-newer = "2 weeks"
+exclude-newer-package = { urllib3 = "4 days" }
