@@ -17,37 +17,37 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 app = FastAPI()
-UPSTREAM = "http://localhost:4001"
+UPSTREAM = 'http://localhost:4001'
 
 
-@app.api_route("/{path:path}", methods=["GET", "POST", "PUT", "DELETE"])
+@app.api_route('/{path:path}', methods=['GET', 'POST', 'PUT', 'DELETE'])
 async def proxy(request: Request, path: str):
     body = await request.body()
 
-    content_type = request.headers.get("content-type", "")
-    if request.method == "POST" and body and "json" in content_type:
+    content_type = request.headers.get('content-type', '')
+    if request.method == 'POST' and body and 'json' in content_type:
         try:
             data = json.loads(body)
         except json.JSONDecodeError:
             pass
         else:
-            if "stop" in data:
-                data["stop"] = [s for s in data["stop"] if s and s.strip()]
-                if not data["stop"]:
-                    del data["stop"]
+            if 'stop' in data:
+                data['stop'] = [s for s in data['stop'] if s and s.strip()]
+                if not data['stop']:
+                    del data['stop']
             body = json.dumps(data).encode()
 
     # Forward original headers, excluding hop-by-hop headers
     forward_headers = {
         k: v
         for k, v in request.headers.items()
-        if k.lower() not in ("host", "transfer-encoding", "connection")
+        if k.lower() not in ('host', 'transfer-encoding', 'connection')
     }
 
     async with httpx.AsyncClient(timeout=300) as client:
         resp = await client.request(
             method=request.method,
-            url=f"{UPSTREAM}/{path}",
+            url=f'{UPSTREAM}/{path}',
             content=body,
             headers=forward_headers,
         )
@@ -60,9 +60,9 @@ async def proxy(request: Request, path: str):
         return Response(
             content=resp.content,
             status_code=resp.status_code,
-            media_type=resp.headers.get("content-type", "text/plain"),
+            media_type=resp.headers.get('content-type', 'text/plain'),
         )
 
 
-if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=4000)
+if __name__ == '__main__':
+    uvicorn.run(app, host='127.0.0.1', port=4000)

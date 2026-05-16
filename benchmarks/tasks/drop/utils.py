@@ -5,16 +5,16 @@ import numpy as np
 
 
 # Re-export everything from the original utils so our YAML can reference it all
-_ARTICLES = re.compile(r"\b(a|an|the)\b", re.UNICODE)
+_ARTICLES = re.compile(r'\b(a|an|the)\b', re.UNICODE)
 
 
 def process_docs(dataset):
     def _process(doc):
         return {
-            "id": doc["query_id"],
-            "passage": doc["passage"],
-            "question": doc["question"],
-            "answers": get_answers(doc),
+            'id': doc['query_id'],
+            'passage': doc['passage'],
+            'question': doc['question'],
+            'answers': get_answers(doc),
         }
 
     return dataset.map(_process)
@@ -23,19 +23,19 @@ def process_docs(dataset):
 def get_answers(doc):
     def _flatten_validated_answers(validated_answers):
         valid_answers = []
-        for i in range(len(validated_answers["number"])):
+        for i in range(len(validated_answers['number'])):
             valid_answers.append(
                 {
-                    "number": validated_answers["number"][i],
-                    "date": validated_answers["date"][i],
-                    "spans": validated_answers["spans"][i],
+                    'number': validated_answers['number'][i],
+                    'date': validated_answers['date'][i],
+                    'spans': validated_answers['spans'][i],
                 }
             )
         return valid_answers
 
     answers = []
     answers_set = set()
-    candidates = [doc["answer"]] + _flatten_validated_answers(doc["validated_answers"])
+    candidates = [doc['answer']] + _flatten_validated_answers(doc['validated_answers'])
     for candidate in candidates:
         answer = parse_answer(candidate)
         if answer in answers_set:
@@ -46,13 +46,13 @@ def get_answers(doc):
 
 
 def parse_answer(answer):
-    if answer["number"] != "":
-        return (str(answer["number"]),)
-    if answer["spans"] != []:
-        return tuple(answer["spans"])
+    if answer['number'] != '':
+        return (str(answer['number']),)
+    if answer['spans'] != []:
+        return tuple(answer['spans'])
     return (
-        " ".join(
-            [answer["date"]["day"], answer["date"]["month"], answer["date"]["year"]]
+        ' '.join(
+            [answer['date']['day'], answer['date']['month'], answer['date']['year']]
         ).strip(),
     )
 
@@ -60,7 +60,7 @@ def parse_answer(answer):
 def _extract_short_answer(text):
     """Extract a concise answer from model output that may contain full sentences."""
     # If the model used \boxed{}, extract that
-    boxed = re.search(r"\\boxed\{([^}]+)\}", text)
+    boxed = re.search(r'\\boxed\{([^}]+)\}', text)
     if boxed:
         return boxed.group(1).strip()
 
@@ -71,12 +71,12 @@ def _extract_short_answer(text):
 
     # Try to extract answer after common prefixes
     for pattern in [
-        r"(?:the answer is|answer:)\s*(.+)",
+        r'(?:the answer is|answer:)\s*(.+)',
         r"(?:^|\n)\s*([A-Z][\w\s'-]+?)(?:\.|,|\n|$)",
     ]:
         m = re.search(pattern, stripped, re.IGNORECASE)
         if m:
-            return m.group(1).strip().rstrip(".")
+            return m.group(1).strip().rstrip('.')
 
     # Last resort: return as-is (let the normalizer handle it)
     return stripped
@@ -84,7 +84,7 @@ def _extract_short_answer(text):
 
 def process_results(doc, results):
     preds = [_extract_short_answer(r) for r in results]
-    golds = doc["answers"]
+    golds = doc['answers']
     max_em = 0
     max_f1 = 0
     for gold_answer in golds:
@@ -92,7 +92,7 @@ def process_results(doc, results):
         if gold_answer[0].strip():
             max_em = max(max_em, exact_match)
             max_f1 = max(max_f1, f1_score)
-    return {"em": max_em, "f1": max_f1}
+    return {'em': max_em, 'f1': max_f1}
 
 
 def get_metrics(predicted, gold):
@@ -183,17 +183,17 @@ def _is_number(text):
 
 
 def _remove_articles(text):
-    return _ARTICLES.sub(" ", text)
+    return _ARTICLES.sub(' ', text)
 
 
 def _white_space_fix(text):
-    return " ".join(text.split())
+    return ' '.join(text.split())
 
 
 def _remove_punc(text):
     exclude = set(string.punctuation)
     if not _is_number(text):
-        return "".join(ch for ch in text if ch not in exclude)
+        return ''.join(ch for ch in text if ch not in exclude)
     else:
         return text
 
@@ -203,7 +203,7 @@ def _fix_number(text):
 
 
 def _tokenize(text):
-    return re.split(" |-", text)
+    return re.split(' |-', text)
 
 
 def _normalize(answer):
@@ -212,5 +212,5 @@ def _normalize(answer):
         for token in _tokenize(answer)
     ]
     tokens = [token for token in tokens if token.strip()]
-    normalized = " ".join(tokens).strip()
+    normalized = ' '.join(tokens).strip()
     return normalized

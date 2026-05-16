@@ -14,8 +14,8 @@ TASKS = ['gsm8k', 'humaneval_instruct', 'ifeval', 'drop', 'minerva_math500']
 
 # Hardware platform markers for plots
 HW_MARKERS = {
-    'mac': 'o',      # circle for Mac
-    'linux': 's',    # square for Linux
+    'mac': 'o',  # circle for Mac
+    'linux': 's',  # square for Linux
 }
 HW_COLORS = {
     'mac': '#2196F3',
@@ -25,7 +25,12 @@ HW_COLORS = {
 # Preferred metric per task (in priority order)
 TASK_METRICS = {
     'gsm8k': ['exact_match,flexible-extract', 'exact_match,strict-match'],
-    'humaneval_instruct': ['pass@1,create_test', 'pass_at_k,create_test', 'pass@1,none', 'pass_at_k,none'],
+    'humaneval_instruct': [
+        'pass@1,create_test',
+        'pass_at_k,create_test',
+        'pass@1,none',
+        'pass_at_k,none',
+    ],
     'ifeval': ['prompt_level_strict_acc,none'],
     'drop': ['f1,none'],
     'minerva_math500': ['math_verify,none', 'exact_match,none'],
@@ -286,7 +291,9 @@ def plot_pareto(all_scores: dict, all_speeds: dict):
         # Check if any previous label is too close
         for prev_spd, prev_scr in label_positions:
             x_range = max(speeds) - min(speeds) if max(speeds) != min(speeds) else 1
-            y_range = (max(scores) - min(scores)) * 100 if max(scores) != min(scores) else 1
+            y_range = (
+                (max(scores) - min(scores)) * 100 if max(scores) != min(scores) else 1
+            )
             dx = abs(spd - prev_spd) / x_range
             dy = abs(scr * 100 - prev_scr) / y_range
             if dx < 0.15 and dy < 0.15:

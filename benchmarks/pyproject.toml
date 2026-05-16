@@ -16,3 +16,4 @@ dependencies = [
 [tool.uv]
 exclude-newer = "2 weeks"
 exclude-newer-package = { urllib3 = "4 days" }
+override-dependencies = ["python-multipart>=0.0.27"]
