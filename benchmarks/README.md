@@ -22,12 +22,46 @@ All three local models fit simultaneously in 128 GB unified RAM (~86 GB total).
 
 ### Linux (llama.cpp / CUDA)
 
-| Model | Quant | Size | Port | Backend |
-| --- | --- | --- | --- | --- |
-| Qwen3-Coder 30B | Q4_K_M | ~18 GB | 8090 | llama-server |
-| Qwen3-Coder 30B | Q5_K_M | ~21 GB | 8090 | llama-server |
+| Model | Quant | Size | Ctx size | Port | Backend |
+| --- | --- | --- | --- | --- | --- |
+| Qwen3-Coder 30B | Q4_K_M | ~18 GB | 32768 | 8090 | llama-server |
+| Qwen3-Coder 30B | Q5_K_M | ~21 GB | 8192 | 8090 | llama-server |
+| Devstral 24B | Q4 (as pulled via Ollama) | ~14 GB | 32768 | 8090 | llama-server |
+| DeepSeek-R1-Distill-Qwen 32B | Q4_K_M (as pulled via Ollama) | ~19 GB | 8192 | 8090 | llama-server |
 
-Both fit in 24 GB VRAM (RTX 4090). Start `llama-server` manually before running benchmarks.
+All fit individually in 24 GB VRAM (RTX 4090), but only one model is served at a time. Start
+`llama-server` manually before running benchmarks.
+
+**Models pulled via Ollama**: the Devstral and R1-Distill entries above reuse GGUF blobs that
+Ollama already downloaded (`ollama pull devstral:24b`, `ollama pull r1-distill:8k`) rather than
+re-downloading the same weights separately. Point `llama-server` directly at the blob file in
+Ollama's internal storage:
+
+```bash
+# Devstral 24B (ctx 32768)
+llama-server -m /usr/share/ollama/.ollama/models/blobs/sha256-b3a2c9a8fef9be8d2ef951aecca36a36b9ea0b70abe9359eab4315bf4cd9be01 \
+    --port 8090 -ngl 99 --ctx-size 32768
+
+# R1-Distill-Qwen 32B, 8k tag (ctx 8192)
+llama-server -m /usr/share/ollama/.ollama/models/blobs/sha256-37f465b760d1c68208f1bcc873dff638a60d367844486fabc370bc5a47d7e227 \
+    --port 8090 -ngl 99 --ctx-size 8192
+```
+
+Only one `llama-server` instance runs at a time on port 8090 — stop the current one (and make
+sure Ollama itself isn't holding the GPU with `ollama ps` / `ollama stop <model>`) before
+starting the next.
+
+**Caveat**: these blob paths point into Ollama's internal content-addressed storage
+(`/usr/share/ollama/.ollama/models/blobs/`). They will break if the model is ever removed with
+`ollama rm devstral:24b` (etc.) — accepted for now to avoid a redundant multi-GB download, but
+worth knowing if `llama-server` suddenly can't find the file.
+
+Not every Ollama-downloaded GGUF works with mainline llama.cpp — some newer architectures
+(e.g. `gpt-oss`, `glm-4.7-*`, and `qwen3.6`) either use Ollama's own inference engine with
+architecture tags llama.cpp doesn't recognize, or have GGUF metadata (e.g. incomplete MRoPE
+`rope.dimension_sections`) that llama.cpp's loader rejects outright. Verify with a real load
+test (`llama-server -m <blob> --port 8090 -ngl 99 -n 1`) before wiring a new Ollama model into
+`run_benchmarks.sh`.
 
 ## Benchmarks
 
@@ -117,7 +151,7 @@ Then run benchmarks:
 Start `llama-server` with your GGUF model:
 
 ```bash
-llama-server -m ~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf --port 8090 -ngl 99
+llama-server -m ~/models/Qwen3-Coder-30B-A3B-Instruct-Q4_K_M.gguf --port 8090 -ngl 99 --ctx-size 32768
 ```
 
 Then run benchmarks:
@@ -126,6 +160,17 @@ Then run benchmarks:
 ./run_benchmarks.sh qwen4-gguf  # Q4_K_M
 ./run_benchmarks.sh qwen5-gguf  # Q5_K_M
 ```
+
+For models pulled via Ollama (see the Ollama blob commands above), start `llama-server`
+against the blob path with the matching `--ctx-size`, then:
+
+```bash
+./run_benchmarks.sh devstral-24b-gguf     # Devstral 24B, ctx 32768
+./run_benchmarks.sh r1-distill-8k-gguf    # R1-Distill-Qwen 32B, ctx 8192
+```
+
+All GGUF/llama-server runs use `--gen_kwargs temperature=0` (greedy decoding) for
+reproducible, comparable accuracy scores across models.
 
 ### Claude (via Bedrock)
 

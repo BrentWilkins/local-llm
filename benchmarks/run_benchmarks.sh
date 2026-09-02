@@ -27,6 +27,10 @@ run_model() {
 	local port="$2"
 	local label="$3"
 	local backend="${4:-local}"
+	local -a extra_args=()
+	if [ -n "${5:-}" ]; then
+		extra_args=(--gen_kwargs "$5")
+	fi
 	local outdir="${HW_TAG}--${label}"
 	echo "=== Running benchmarks for $label ($backend on port $port) ==="
 	uv run lm_eval run \
@@ -40,7 +44,8 @@ run_model() {
 		--apply_chat_template \
 		--confirm_run_unsafe_code \
 		--system_instruction "$SYSTEM_INSTRUCTION" \
-		--include_path ./tasks
+		--include_path ./tasks \
+		"${extra_args[@]}"
 }
 
 case "${1:-all}" in
@@ -57,10 +62,16 @@ qwen4)
 	run_model "mlx-community/Qwen3-Coder-30B-A3B-Instruct-4bit" 8003 "qwen3-coder-30b-4bit" "mlx-lm"
 	;;
 qwen4-gguf)
-	run_model "qwen3-coder-30b-a3b-instruct-q4_k_m" 8090 "qwen3-coder-30b-4bit-gguf" "llama-server"
+	run_model "qwen3-coder-30b-a3b-instruct-q4_k_m" 8090 "qwen3-coder-30b-4bit-gguf" "llama-server" "temperature=0"
 	;;
 qwen5-gguf)
-	run_model "qwen3-coder-30b-a3b-instruct-q5_k_m" 8090 "qwen3-coder-30b-5bit-gguf" "llama-server"
+	run_model "qwen3-coder-30b-a3b-instruct-q5_k_m" 8090 "qwen3-coder-30b-5bit-gguf" "llama-server" "temperature=0"
+	;;
+devstral-24b-gguf)
+	run_model "devstral-24b" 8090 "devstral-24b-gguf" "llama-server" "temperature=0"
+	;;
+r1-distill-8k-gguf)
+	run_model "r1-distill-8k" 8090 "r1-distill-8k-gguf" "llama-server" "temperature=0"
 	;;
 claude)
 	run_model "bedrock/us.anthropic.claude-opus-4-6-v1" 4000 "claude-opus-4-6" "litellm"
@@ -72,7 +83,7 @@ all)
 	run_model "bedrock/us.anthropic.claude-opus-4-6-v1" 4000 "claude-opus-4-6" "litellm"
 	;;
 *)
-	echo "Usage: $0 {qwen8|devstral|llama|qwen4|qwen4-gguf|qwen5-gguf|claude|all}"
+	echo "Usage: $0 {qwen8|devstral|llama|qwen4|qwen4-gguf|qwen5-gguf|devstral-24b-gguf|r1-distill-8k-gguf|claude|all}"
 	exit 1
 	;;
 esac
